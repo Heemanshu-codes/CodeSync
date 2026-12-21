@@ -16,6 +16,11 @@ export default function Login({ onLoginSuccess, onSwitchToRegister }) {
         body: JSON.stringify({ username, password }),
       });
 
+      if (res.status === 429) {
+        setError("Too many attempts. Please wait a minute and try again.");
+        return;
+      }
+
       if (!res.ok) {
         setError((await res.text()) || "Invalid username or password");
         return;
@@ -38,6 +43,11 @@ export default function Login({ onLoginSuccess, onSwitchToRegister }) {
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ credential: credentialResponse.credential }),
       });
+
+      if (res.status === 429) {
+        setError("Too many attempts. Please wait a minute and try again.");
+        return;
+      }
 
       if (!res.ok) {
         setError((await res.text()) || "Google login failed");
@@ -109,7 +119,7 @@ export default function Login({ onLoginSuccess, onSwitchToRegister }) {
 
         <p style={s.footer}>
           New to CodeSync?{" "}
-          <span style={s.link} onClick={onSwitchToRegister}>
+          <span className="link" style={s.link} onClick={onSwitchToRegister}>
             Create account
           </span>
         </p>

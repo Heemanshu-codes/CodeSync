@@ -10,6 +10,95 @@ export default function Room({ room, roomPassword, token, username, onLeave }) {
   const wsRef = useRef(null);
   const chatEndRef = useRef(null);
 
+  // Voice chat state & refs
+  const peerRef = useRef(null);
+  const localStreamRef = useRef(null);
+  const audioRef = useRef(null);
+  const [inVoice, setInVoice] = useState(false);
+  const [muted, setMuted] = useState(false);
+
+  const sendVoice = (data) => {
+    if (wsRef.current && wsRef.current.readyState === WebSocket.OPEN) {
+      wsRef.current.send("VOICE:" + JSON.stringify(data));
+    }
+  };
+
+  const createPeer = () => {
+    const pc = new RTCPeerConnection({
+      iceServers: [{ urls: "stun:stun.l.google.com:19302" }],
+    });
+
+    pc.onicecandidate = (e) => {
+      if (e.candidate) sendVoice({ type: "ice", candidate: e.candidate });
+    };
+
+    pc.ontrack = (e) => {
+      if (audioRef.current) audioRef.current.srcObject = e.streams[0];
+    };
+
+    localStreamRef.current
+      ?.getTracks()
+      .forEach((track) => pc.addTrack(track, localStreamRef.current));
+
+    peerRef.current = pc;
+    return pc;
+  };
+
+  const handleVoiceSignal = async (data) => {
+    try {
+      if (data.type === "offer") {
+        if (!localStreamRef.current) {
+          localStreamRef.current = await navigator.mediaDevices.getUserMedia({
+            audio: true,
+          });
+          setInVoice(true);
+        }
+        const pc = createPeer();
+        await pc.setRemoteDescription(data.offer);
+        const answer = await pc.createAnswer();
+        await pc.setLocalDescription(answer);
+        sendVoice({ type: "answer", answer });
+      } else if (data.type === "answer" && peerRef.current) {
+        await peerRef.current.setRemoteDescription(data.answer);
+      } else if (data.type === "ice" && peerRef.current) {
+        await peerRef.current.addIceCandidate(data.candidate);
+      }
+    } catch (err) {
+      console.error("Voice signal error:", err);
+    }
+  };
+
+  const joinVoice = async () => {
+    try {
+      const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+      localStreamRef.current = stream;
+      const pc = createPeer();
+      const offer = await pc.createOffer();
+      await pc.setLocalDescription(offer);
+      sendVoice({ type: "offer", offer });
+      setInVoice(true);
+    } catch (err) {
+      console.error("Microphone access error:", err);
+    }
+  };
+
+  const toggleMute = () => {
+    const track = localStreamRef.current?.getAudioTracks()[0];
+    if (track) {
+      track.enabled = !track.enabled;
+      setMuted(!track.enabled);
+    }
+  };
+
+  const leaveVoice = () => {
+    localStreamRef.current?.getTracks().forEach((t) => t.stop());
+    peerRef.current?.close();
+    localStreamRef.current = null;
+    peerRef.current = null;
+    setInVoice(false);
+    setMuted(false);
+  };
+
   useEffect(() => {
     const wsUrl = `${WS_BASE}/${room.roomCode}?token=${encodeURIComponent(
       token
@@ -22,13 +111,19 @@ export default function Room({ room, roomPassword, token, username, onLeave }) {
         setUsers(msg.replace("USERS:", "").split(",").filter(Boolean));
       } else if (msg.startsWith("CHAT:")) {
         setMessages((prev) => [...prev, msg.replace("CHAT:", "")]);
+      } else if (msg.startsWith("VOICE:")) {
+        const signal = JSON.parse(msg.slice(6));
+        handleVoiceSignal(signal);
       } else {
         setCode(msg);
       }
     };
 
     wsRef.current = ws;
-    return () => ws.close();
+    return () => {
+      leaveVoice();
+      ws.close();
+    };
   }, [room.roomCode, roomPassword, token]);
 
   useEffect(() => {
@@ -45,7 +140,11 @@ export default function Room({ room, roomPassword, token, username, onLeave }) {
 
   const handleSendChat = (e) => {
     e.preventDefault();
-    if (!chatInput.trim() || !wsRef.current || wsRef.current.readyState !== WebSocket.OPEN) {
+    if (
+      !chatInput.trim() ||
+      !wsRef.current ||
+      wsRef.current.readyState !== WebSocket.OPEN
+    ) {
       return;
     }
     wsRef.current.send(`CHAT:${username}: ${chatInput.trim()}`);
@@ -54,6 +153,8 @@ export default function Room({ room, roomPassword, token, username, onLeave }) {
 
   return (
     <div style={s.page}>
+      <audio ref={audioRef} autoPlay />
+
       {/* Floating Glass Header */}
       <header className="cs-glass" style={s.header}>
         <div style={s.headerLeft}>
@@ -67,9 +168,22 @@ export default function Room({ room, roomPassword, token, username, onLeave }) {
         </div>
 
         <div style={s.headerRight}>
-          <span style={s.onlinePill}>
-            {users.length || 1} online
-          </span>
+          {!inVoice ? (
+            <button onClick={joinVoice} className="cs-btn-ghost" style={s.voiceBtn}>
+              Join Voice
+            </button>
+          ) : (
+            <>
+              <button onClick={toggleMute} className="cs-btn-ghost" style={s.voiceBtn}>
+                {muted ? "Unmute" : "Mute"}
+              </button>
+              <button onClick={leaveVoice} className="cs-btn-ghost" style={s.leaveVoiceBtn}>
+                Leave Voice
+              </button>
+            </>
+          )}
+
+          <span style={s.onlinePill}>{users.length || 1} online</span>
           <button onClick={onLeave} className="cs-btn-ghost" style={s.leaveBtn}>
             ← Dashboard
           </button>
@@ -190,6 +304,23 @@ const s = {
     display: "flex",
     alignItems: "center",
     gap: 10,
+    flexWrap: "wrap",
+  },
+  voiceBtn: {
+    padding: "6px 14px",
+    borderRadius: 999,
+    fontSize: 12,
+    fontWeight: 600,
+    color: "#a7f3d0",
+    border: "1px solid rgba(52, 211, 153, 0.35)",
+  },
+  leaveVoiceBtn: {
+    padding: "6px 14px",
+    borderRadius: 999,
+    fontSize: 12,
+    fontWeight: 600,
+    color: "#fca5a5",
+    border: "1px solid rgba(248, 113, 113, 0.35)",
   },
   onlinePill: {
     fontSize: 12,
@@ -297,7 +428,8 @@ const s = {
     borderRadius: 14,
     fontSize: 13,
     lineHeight: 1.45,
-    background: "linear-gradient(135deg, rgba(124, 58, 237, 0.22), rgba(59, 130, 246, 0.16))",
+    background:
+      "linear-gradient(135deg, rgba(124, 58, 237, 0.22), rgba(59, 130, 246, 0.16))",
     border: "1px solid rgba(167, 139, 250, 0.25)",
     color: "#f1f5f9",
     wordBreak: "break-word",
