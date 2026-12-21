@@ -2,11 +2,14 @@ package com.codesync.codesync_backend.controller;
 
 import com.codesync.codesync_backend.config.JwtUtil;
 import com.codesync.codesync_backend.model.UserModel;
+import com.codesync.codesync_backend.repository.UserRepository;
+import com.codesync.codesync_backend.service.EmailService;
 import com.codesync.codesync_backend.service.UserService;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
 
 import java.util.Map;
+import java.util.UUID;
 
 @RestController
 @RequestMapping("/api/users")
@@ -15,57 +18,50 @@ public class UserController {
 
     private final UserService userService;
     private final JwtUtil jwtUtil;
+    private final UserRepository userRepository;
+    private final EmailService emailService;
 
-    public UserController(UserService userService, JwtUtil jwtUtil) {
+    public UserController(UserService userService, JwtUtil jwtUtil,
+                          UserRepository userRepository, EmailService emailService) {
         this.userService = userService;
         this.jwtUtil = jwtUtil;
+        this.userRepository = userRepository;
+        this.emailService = emailService;
     }
 
-    // 1. Register -> saves user in DB + returns JWT token
-    @PostMapping("/register")
-    public ResponseEntity<?> register(@RequestBody UserModel user) {
-        try {
-            UserModel saved = userService.register(user);
-            String token = jwtUtil.generateToken(saved.getUsername());
-            return ResponseEntity.ok(Map.of(
-                    "id", saved.getId(),
-                    "username", saved.getUsername(),
-                    "token", token
-            ));
-        } catch (RuntimeException e) {
-            return ResponseEntity.badRequest().body(e.getMessage());
+    // ... keep your existing /register, /login, /me methods here ...
+
+    @PostMapping("/forgot-password")
+    public ResponseEntity<?> forgotPassword(@RequestBody Map<String, String> body) {
+        String email = body.get("email");
+        UserModel user = userRepository.findByEmail(email).orElse(null);
+
+        if (user == null) {
+            return ResponseEntity.badRequest().body("Email not found");
         }
+
+        String token = UUID.randomUUID().toString();
+        user.setResetToken(token);
+        userRepository.save(user);
+
+        emailService.sendResetLink(email, token);
+        return ResponseEntity.ok("Reset link sent!");
     }
 
-    // 2. Login -> checks DB + returns JWT token
-    @PostMapping("/login")
-    public ResponseEntity<?> login(@RequestBody UserModel loginRequest) {
-        try {
-            UserModel user = userService.login(loginRequest.getUsername(), loginRequest.getPassword());
-            String token = jwtUtil.generateToken(user.getUsername());
-            return ResponseEntity.ok(Map.of(
-                    "id", user.getId(),
-                    "username", user.getUsername(),
-                    "token", token
-            ));
-        } catch (RuntimeException e) {
-            return ResponseEntity.status(401).body(e.getMessage());
-        }
-    }
+    @PostMapping("/reset-password")
+    public ResponseEntity<?> resetPassword(@RequestBody Map<String, String> body) {
+        String token = body.get("token");
+        String newPassword = body.get("newPassword");
 
-    // 3. Get current user from JWT token (Header: Authorization: Bearer <token>)
-    @GetMapping("/me")
-    public ResponseEntity<?> getCurrentUser(@RequestHeader("Authorization") String authHeader) {
-        if (authHeader == null || !authHeader.startsWith("Bearer ")) {
-            return ResponseEntity.status(401).body("Missing or invalid Authorization header");
+        UserModel user = userRepository.findByResetToken(token).orElse(null);
+        if (user == null) {
+            return ResponseEntity.badRequest().body("Invalid link");
         }
 
-        String token = authHeader.substring(7);
-        if (!jwtUtil.isValid(token)) {
-            return ResponseEntity.status(401).body("Invalid or expired JWT token");
-        }
+        user.setPassword(newPassword);
+        user.setResetToken(null);
+        userRepository.save(user);
 
-        String username = jwtUtil.extractUsername(token);
-        return ResponseEntity.ok(Map.of("username", username));
+        return ResponseEntity.ok("Password changed!");
     }
 }
