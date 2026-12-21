@@ -77,7 +77,17 @@ public class CodeSyncHandler extends TextWebSocketHandler {
             return;
         }
 
-        // 2. CODE edit -> save to DB and send to all OTHER users in the room
+        // 2. VOICE signal (WebRTC) -> send to all OTHER users (do NOT save over code)
+        if (payload.startsWith("VOICE:")) {
+            for (WebSocketSession s : roomSessions.values()) {
+                if (s.isOpen() && !s.getId().equals(session.getId())) {
+                    s.sendMessage(new TextMessage(payload));
+                }
+            }
+            return;
+        }
+
+        // 3. CODE edit -> save to DB and send to all OTHER users in the room
         roomService.updateCodeByRoomCode(roomCode, payload);
 
         for (WebSocketSession s : roomSessions.values()) {
