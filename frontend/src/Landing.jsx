@@ -2,7 +2,7 @@ import React from "react";
 
 export default function Landing({ onGoToLogin, onGoToRegister }) {
   // Replace with your actual details
-  const DEVELOPER_NAME = "Your Name";
+  const DEVELOPER_NAME = "Himanshu";
   const DEVELOPER_PHONE = "+91 XXXXX XXXXX";
 
   return (
@@ -36,14 +36,14 @@ export default function Landing({ onGoToLogin, onGoToRegister }) {
           </div>
 
           <h1 style={s.headline}>
-            Build &amp; sync code{" "}
+            Code, talk &amp; ship{" "}
             <span className="cs-gradient-text">together live</span>
           </h1>
 
           <p style={s.subtext}>
-            Shared coding rooms powered by React, Spring Boot, and WebSockets.
-            Write code in real time, communicate with built-in team chat, and
-            keep every session secured with JWT authentication.
+            Shared coding rooms powered by React, Spring Boot, WebSockets,
+            WebRTC, and Redis. Write code in real time, talk inside the room,
+            and scale smoothly to 50–100+ concurrent users with JWT security.
           </p>
 
           <div style={s.heroButtons}>
@@ -54,6 +54,26 @@ export default function Landing({ onGoToLogin, onGoToRegister }) {
               Create Free Account
             </button>
           </div>
+
+          {/* Live Room Code Preview Mockup */}
+          <div className="cs-glass" style={s.previewCard}>
+            <div style={s.previewHeader}>
+              <div style={s.dots}>
+                <span style={{ ...s.dot, background: "#ef4444" }} />
+                <span style={{ ...s.dot, background: "#f59e0b" }} />
+                <span style={{ ...s.dot, background: "#10b981" }} />
+              </div>
+              <span style={s.previewFile}>room/A7X9K2 · CodeSyncHandler.java</span>
+              <span style={s.liveBadge}>● Live · Voice Active</span>
+            </div>
+            <pre style={s.codeBlock}>
+              <code>{`// Batched DB writes keep 50–100+ users fast
+@Scheduled(fixedRate = 3000)
+public void flushCodeToDb() {
+    dirtyRooms.keySet().forEach(this::syncToDatabase);
+}`}</code>
+            </pre>
+          </div>
         </section>
 
         {/* Core Features Grid */}
@@ -62,11 +82,31 @@ export default function Landing({ onGoToLogin, onGoToRegister }) {
           <div style={s.grid}>
             <div className="cs-glass cs-card-3d" style={s.featureCard}>
               <div style={{ ...s.iconBox, color: "#22d3ee" }}>{"</>"}</div>
-              <h3 style={s.cardTitle}>Real-Time Sync</h3>
+              <h3 style={s.cardTitle}>Real-Time Code Sync</h3>
               <p style={s.cardDesc}>
-                Multiple developers code together inside shared rooms with
-                instant WebSocket updates and ordered message handling for
-                concurrent edits.
+                Multiple developers code together in shared rooms with instant
+                WebSocket updates, ordered message handling, and thread-safe
+                session broadcasting.
+              </p>
+            </div>
+
+            <div className="cs-glass cs-card-3d" style={s.featureCard}>
+              <div style={{ ...s.iconBox, color: "#34d399" }}>VOICE</div>
+              <h3 style={s.cardTitle}>WebRTC Voice Chat</h3>
+              <p style={s.cardDesc}>
+                Built-in peer-to-peer audio signaling over the same WebSocket
+                connection so teams can join, mute, and talk right inside the
+                coding room.
+              </p>
+            </div>
+
+            <div className="cs-glass cs-card-3d" style={s.featureCard}>
+              <div style={{ ...s.iconBox, color: "#f59e0b" }}>REDIS</div>
+              <h3 style={s.cardTitle}>Redis Cache &amp; Batch Saves</h3>
+              <p style={s.cardDesc}>
+                Cache-aside room lookups cut DB reads dramatically while
+                @Scheduled 3-second batch writes prevent database thrashing
+                under load.
               </p>
             </div>
 
@@ -74,8 +114,19 @@ export default function Landing({ onGoToLogin, onGoToRegister }) {
               <div style={{ ...s.iconBox, color: "#a78bfa" }}>JWT</div>
               <h3 style={s.cardTitle}>Auth &amp; Access Control</h3>
               <p style={s.cardDesc}>
-                Secured with JWT authentication and role-based access control
-                (owner, editor, viewer) to manage who can edit each room.
+                Secured with JWT authentication, Google OAuth, and role-based
+                access control (owner, editor, viewer) to manage who can edit
+                each room.
+              </p>
+            </div>
+
+            <div className="cs-glass cs-card-3d" style={s.featureCard}>
+              <div style={{ ...s.iconBox, color: "#f472b6" }}>429</div>
+              <h3 style={s.cardTitle}>IP Rate Limiting</h3>
+              <p style={s.cardDesc}>
+                Custom Spring Boot RateLimitFilter protects login and API
+                endpoints against brute-force or spam traffic with 429 Too Many
+                Requests responses.
               </p>
             </div>
 
@@ -84,7 +135,8 @@ export default function Landing({ onGoToLogin, onGoToRegister }) {
               <h3 style={s.cardTitle}>REST &amp; Live Chat</h3>
               <p style={s.cardDesc}>
                 Clean Spring Boot REST APIs for room creation, invites, and
-                saved code versions, paired with real-time room chat.
+                saved code versions, paired with real-time room chat and live
+                user presence.
               </p>
             </div>
           </div>
@@ -94,8 +146,8 @@ export default function Landing({ onGoToLogin, onGoToRegister }) {
         <section className="cs-glass" style={s.serverCard}>
           <div style={s.serverHeader}>
             <div>
-              <div style={s.sectionLabel}>SERVER &amp; BACKEND</div>
-              <h2 style={s.serverTitle}>Engineered for reliability</h2>
+              <div style={s.sectionLabel}>SERVER &amp; SCALABILITY</div>
+              <h2 style={s.serverTitle}>Engineered for speed &amp; reliability</h2>
             </div>
             <div style={s.statusPill}>
               <span className="cs-live-dot" />
@@ -106,19 +158,27 @@ export default function Landing({ onGoToLogin, onGoToRegister }) {
           <div style={s.statsGrid}>
             <div style={s.statItem}>
               <span style={s.statValue}>Spring Boot</span>
-              <span style={s.statLabel}>REST &amp; WebSocket Server</span>
+              <span style={s.statLabel}>REST, WebSocket &amp; Scheduling</span>
             </div>
             <div style={s.statItem}>
-              <span style={s.statValue}>WebSocket</span>
-              <span style={s.statLabel}>Ordered Concurrent Updates</span>
+              <span style={s.statValue}>Redis Cache</span>
+              <span style={s.statLabel}>@Cacheable &amp; @CacheEvict</span>
+            </div>
+            <div style={s.statItem}>
+              <span style={s.statValue}>WebRTC</span>
+              <span style={s.statLabel}>Live Room Voice Signaling</span>
+            </div>
+            <div style={s.statItem}>
+              <span style={s.statValue}>JWT + 429</span>
+              <span style={s.statLabel}>Auth &amp; IP Rate Limiting</span>
             </div>
             <div style={s.statItem}>
               <span style={s.statValue}>PostgreSQL</span>
               <span style={s.statLabel}>Persistent Room &amp; Version Data</span>
             </div>
             <div style={s.statItem}>
-              <span style={s.statValue}>JWT Filter</span>
-              <span style={s.statLabel}>Protected Endpoints &amp; Sockets</span>
+              <span style={s.statValue}>150ms Debounce</span>
+              <span style={s.statLabel}>Smooth Low-Latency Broadcasts</span>
             </div>
           </div>
         </section>
@@ -223,7 +283,7 @@ const s = {
     fontSize: 16,
     lineHeight: 1.65,
     color: "#94a3b8",
-    maxWidth: 620,
+    maxWidth: 640,
     margin: "0 0 30px",
   },
   heroButtons: {
@@ -231,6 +291,7 @@ const s = {
     gap: 12,
     flexWrap: "wrap",
     justifyContent: "center",
+    marginBottom: 36,
   },
   ctaPrimary: {
     padding: "13px 28px",
@@ -243,6 +304,44 @@ const s = {
     borderRadius: 999,
     fontSize: 14,
     fontWeight: 600,
+  },
+  previewCard: {
+    width: "100%",
+    maxWidth: 680,
+    borderRadius: 18,
+    textAlign: "left",
+    overflow: "hidden",
+    border: "1px solid rgba(167, 139, 250, 0.25)",
+  },
+  previewHeader: {
+    display: "flex",
+    justifyContent: "space-between",
+    alignItems: "center",
+    padding: "11px 16px",
+    background: "rgba(15, 23, 42, 0.7)",
+    borderBottom: "1px solid rgba(167, 139, 250, 0.16)",
+    fontSize: 12,
+    gap: 8,
+    flexWrap: "wrap",
+  },
+  dots: { display: "flex", gap: 6 },
+  dot: { width: 10, height: 10, borderRadius: "50%" },
+  previewFile: {
+    color: "#94a3b8",
+    fontFamily: "'JetBrains Mono', monospace",
+  },
+  liveBadge: {
+    color: "#34d399",
+    fontWeight: 600,
+  },
+  codeBlock: {
+    margin: 0,
+    padding: "18px 20px",
+    color: "#e2e8f0",
+    fontSize: 13,
+    lineHeight: 1.65,
+    overflowX: "auto",
+    fontFamily: "'JetBrains Mono', monospace",
   },
   section: {
     display: "flex",
@@ -324,7 +423,7 @@ const s = {
   },
   statsGrid: {
     display: "grid",
-    gridTemplateColumns: "repeat(auto-fit, minmax(180px, 1fr))",
+    gridTemplateColumns: "repeat(auto-fit, minmax(160px, 1fr))",
     gap: 18,
     borderTop: "1px solid rgba(167, 139, 250, 0.18)",
     paddingTop: 20,

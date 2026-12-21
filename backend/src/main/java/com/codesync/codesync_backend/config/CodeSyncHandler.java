@@ -7,10 +7,12 @@ import java.util.List;
 import java.util.Map;
 import java.util.concurrent.ConcurrentHashMap;
 
+import org.springframework.scheduling.annotation.Scheduled;
 import org.springframework.stereotype.Component;
 import org.springframework.web.socket.CloseStatus;
 import org.springframework.web.socket.TextMessage;
 import org.springframework.web.socket.WebSocketSession;
+import org.springframework.web.socket.handler.ConcurrentWebSocketSessionDecorator;
 import org.springframework.web.socket.handler.TextWebSocketHandler;
 
 import com.codesync.codesync_backend.service.RoomService;
@@ -21,10 +23,14 @@ public class CodeSyncHandler extends TextWebSocketHandler {
     private final RoomService roomService;
     private final JwtUtil jwtUtil;
 
-    // roomCode -> (sessionId -> WebSocketSession)
+    // roomCode -> (sessionId -> thread-safe WebSocketSession)
     private final Map<String, Map<String, WebSocketSession>> rooms = new ConcurrentHashMap<>();
     // sessionId -> username
     private final Map<String, String> sessionUsers = new ConcurrentHashMap<>();
+    // roomCode -> latest code in memory (for batched DB saves)
+    private final Map<String, String> latestCode = new ConcurrentHashMap<>();
+    // roomCode -> whether it has unsaved changes
+    private final Map<String, Boolean> dirtyRooms = new ConcurrentHashMap<>();
 
     public CodeSyncHandler(RoomService roomService, JwtUtil jwtUtil) {
         this.roomService = roomService;
@@ -52,9 +58,11 @@ public class CodeSyncHandler extends TextWebSocketHandler {
             return;
         }
 
-        // 3. Add user to room
+        // 3. Wrap session for thread-safe sends (10s send timeout, 64KB buffer)
+        WebSocketSession safeSession = new ConcurrentWebSocketSessionDecorator(session, 10000, 64 * 1024);
+
         rooms.computeIfAbsent(roomCode, k -> new ConcurrentHashMap<>())
-                .put(session.getId(), session);
+                .put(session.getId(), safeSession);
         sessionUsers.put(session.getId(), username);
 
         broadcastUserList(roomCode);
@@ -87,8 +95,9 @@ public class CodeSyncHandler extends TextWebSocketHandler {
             return;
         }
 
-        // 3. CODE edit -> save to DB and send to all OTHER users in the room
-        roomService.updateCodeByRoomCode(roomCode, payload);
+        // 3. CODE edit -> save in memory (flushed to DB every 3s) and broadcast to others
+        latestCode.put(roomCode, payload);
+        dirtyRooms.put(roomCode, true);
 
         for (WebSocketSession s : roomSessions.values()) {
             if (s.isOpen() && !s.getId().equals(session.getId())) {
@@ -105,12 +114,34 @@ public class CodeSyncHandler extends TextWebSocketHandler {
         if (roomSessions != null) {
             roomSessions.remove(session.getId());
             if (roomSessions.isEmpty()) {
+                // Flush final unsaved code to DB before clearing room
+                if (Boolean.TRUE.equals(dirtyRooms.remove(roomCode))) {
+                    String code = latestCode.remove(roomCode);
+                    if (code != null) {
+                        roomService.updateCodeByRoomCode(roomCode, code);
+                    }
+                } else {
+                    latestCode.remove(roomCode);
+                }
                 rooms.remove(roomCode);
             }
         }
         sessionUsers.remove(session.getId());
 
         broadcastUserList(roomCode);
+    }
+
+    // Batch save dirty rooms to the DB every 3 seconds
+    @Scheduled(fixedRate = 3000)
+    public void flushCodeToDb() {
+        for (String roomCode : new ArrayList<>(dirtyRooms.keySet())) {
+            if (Boolean.TRUE.equals(dirtyRooms.remove(roomCode))) {
+                String code = latestCode.get(roomCode);
+                if (code != null) {
+                    roomService.updateCodeByRoomCode(roomCode, code);
+                }
+            }
+        }
     }
 
     private void broadcastUserList(String roomCode) throws Exception {
